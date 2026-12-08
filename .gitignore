@@ -1,0 +1,37 @@
+# --- Build artifacts -------------------------------------------------------------
+build/
+dist/
+*.spec
+*.pyd
+*.pyc
+*.pyo
+
+# --- Python ----------------------------------------------------------------------
+__pycache__/
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Local runtime data (contains REAL save files -- never commit) ---------------
+data/
+_snapshots/
+
+# --- Personal save files ---------------------------------------------------------
+# Sekiro saves contain the player's SteamID64 and full game progress. Never commit
+# them, not even as test fixtures. Samples are generated at runtime by
+# sekiro_manager/parser/sample_generator.py instead.
+*.sl2
+*.sl2.bak
+steam_autocloud.vdf
+
+# --- OS / editor ----------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
