@@ -1,433 +1,740 @@
-"""Sekiro: Shadows Die Twice authentic Ashina Slate, Washi Ivory, Idol Cyan & Shinobi Vermilion theme."""
+"""Ashina ink-wash stylesheet.
+
+The stylesheet handles typography, borders, spacing and flat/translucent
+surfaces. Painterly elements -- washi paper, brush slabs, seals, corner foliage,
+hero silhouettes -- are painted inside custom widget ``paintEvent``s.
+"""
 
 from __future__ import annotations
 
 from PyQt5.QtCore import QPointF, Qt
 from PyQt5.QtGui import QBrush, QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
 
-SEKIRO_QSS = """
-QMainWindow, QDialog, QWidget {
-    background-color: #0F1114;
-    color: #EAE6DE;
-    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+from sekiro_manager.ui.fonts import body_family, calligraphy_family, display_family
+from sekiro_manager.ui.palette import (
+    BRASS,
+    BRASS_LIGHT,
+    INK,
+    INK_MUTED,
+    INK_SOFT,
+    INK_STRONG,
+    LACQUER,
+    LACQUER_INK,
+    LACQUER_MUTED,
+    PANEL_BORDER,
+    PAPER_DEEP,
+    PAPER_LIGHT,
+    SUCCESS,
+    VERMILION,
+    VERMILION_BRIGHT,
+    VERMILION_DEEP,
+    WARNING,
+)
+
+
+def build_stylesheet() -> str:
+    """Compose the app stylesheet from the current palette and fonts.
+
+    Built at call time so bundled fonts registered after ``QApplication``
+    creation are picked up cleanly.
+    """
+    body = body_family()
+    callig = calligraphy_family()
+    display = display_family()
+    return f"""
+QMainWindow {{
+    background-color: {LACQUER.name()};
+    color: {INK.name()};
+}}
+
+QDialog, QMessageBox {{
+    background-color: #EFE0CC;
+    color: {INK.name()};
+}}
+
+QWidget {{
+    color: {INK.name()};
+    font-family: "{body}";
     font-size: 13px;
-}
+}}
 
-QFrame#ToolbarCard, QFrame#PanelCard, QFrame#StatCard {
-    background-color: #16191D;
-    border: 1px solid #2B3139;
-    border-radius: 8px;
-}
+QDialog QLabel, QMessageBox QLabel {{
+    color: {INK.name()};
+    background: transparent;
+}}
 
-QFrame#BannerToolbar {
-    background-color: #111417;
-    border: 1px solid #353C45;
-    border-radius: 10px;
-}
+QWidget#PaperCanvas, QWidget#BossTab, QWidget#InventoryTab, QWidget#OverviewTab,
+QWidget#BossGalleryContainer, QWidget#InvGalleryContainer, QWidget#OverviewScrollContainer,
+QWidget#LibraryPage, QWidget#DetailPage, QFrame#HeroHeader {{
+    background: transparent;
+    border: none;
+}}
 
-QFrame#StatCard {
-    background-color: #15181C;
-    border: 1px solid #2A3038;
-}
+/* --- Surfaces ---------------------------------------------------------------- */
 
-QFrame#StatCard:hover {
-    border-color: #5E9CAE;
-}
+QFrame#PanelCard {{
+    background: transparent;
+    border: none;
+}}
 
-QFrame#PortraitCard {
-    background-color: #171A1F;
-    border: 1px solid #2B3139;
-    border-radius: 8px;
-}
+QFrame#SlotSelector {{
+    background: transparent;
+    border: none;
+}}
 
-QFrame#PortraitCard[defeated="true"] {
-    background-color: #1A1D22;
-    border-color: #614341;
-}
+QFrame#BannerToolbar {{
+    background: transparent;
+    border: none;
+}}
 
-QFrame#PortraitCard:hover {
-    border-color: #C83E2B;
-}
+QFrame#StatCard {{
+    background: rgba(246, 235, 219, 195);
+    border: 1px solid {PANEL_BORDER.name()};
+    border-radius: 2px;
+}}
 
-QLabel#TitleLogo {
-    color: #E2DDD3;
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: 1px;
-}
+QFrame#StatCard:hover {{
+    border-color: {VERMILION.name()};
+}}
 
-QLabel#BrandTitle {
-    color: #F2EEE6;
-    font-family: "STKaiti", "KaiTi", "Microsoft YaHei UI", serif;
-    font-size: 20px;
-    font-weight: 700;
+QFrame#BossProgressTile {{
+    background: transparent;
+    border: none;
+}}
+
+QFrame#BossProgressTile:hover {{
+    background: rgba(155, 37, 20, 18);
+    border-radius: 40px;
+}}
+
+/* --- Display type ------------------------------------------------------------ */
+
+QLabel#BrandTitle {{
+    color: {LACQUER_INK.name()};
+    font-family: "{callig}";
+    font-size: 29px;
+    font-weight: 400;
     letter-spacing: 2px;
     background: transparent;
-}
+}}
 
-QLabel#BrandSub {
-    color: #8E969E;
+QLabel#BrandSub {{
+    color: {LACQUER_MUTED.name()};
+    font-family: "{body}";
     font-size: 11px;
+    letter-spacing: 2px;
+    background: transparent;
+}}
+
+QLabel#DisplayTitle {{
+    color: {INK.name()};
+    font-family: "{callig}";
+    font-size: 38px;
+    font-weight: 400;
+    letter-spacing: 2px;
+    background: transparent;
+    border: none;
+    padding: 0;
+}}
+
+QLabel#HeroTitle {{
+    color: {INK.name()};
+    font-family: "{callig}";
+    font-size: 36px;
+    font-weight: 400;
+    letter-spacing: 2px;
+    background: transparent;
+    border: none;
+}}
+
+QLabel#HeroMeta {{
+    color: {INK_SOFT.name()};
+    font-family: "{body}";
+    font-size: 12px;
+    background: transparent;
+    border: none;
+}}
+
+QLabel#SectionTitle {{
+    color: {INK.name()};
+    font-family: "{callig}";
+    font-size: 25px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    border: none;
+    border-left: 4px solid {VERMILION.name()};
+    padding-left: 10px;
+    background: transparent;
+}}
+
+QLabel#ProgressHero {{
+    color: {INK.name()};
+    font-family: "{callig}";
+    font-size: 34px;
+    font-weight: 400;
     letter-spacing: 1px;
     background: transparent;
-}
+}}
 
-QLabel#SectionTitle {
-    color: #E2DDD3;
-    font-size: 14px;
-    font-weight: 700;
-}
-
-QLabel#MutedLabel {
-    color: #8E949B;
+QLabel#MutedLabel {{
+    color: {INK_MUTED.name()};
     font-size: 12px;
-}
+    background: transparent;
+}}
 
-QLabel#StatValue {
-    color: #F3EFE7;
-    font-size: 20px;
-    font-weight: 700;
-}
+QLabel#StatValue {{
+    color: {INK.name()};
+    font-family: "{display}";
+    font-size: 22px;
+    font-weight: 900;
+    background: transparent;
+}}
 
-QLabel#StatSub {
-    color: #A6AAB0;
+QLabel#StatSub {{
+    color: {INK_MUTED.name()};
     font-size: 12px;
-}
+    background: transparent;
+}}
 
-QLabel#BadgeOk {
-    background-color: rgba(82, 160, 152, 0.16);
-    color: #7DD4C8;
-    border: 1px solid #3B7D78;
-    border-radius: 4px;
-    padding: 2px 8px;
-    font-weight: 600;
+/* --- Badges ------------------------------------------------------------------ */
+
+QLabel#BadgeOk, QLabel#BadgeWarn, QLabel#BadgeGold {{
+    border: none;
+    background: transparent;
+    padding: 2px 6px;
     font-size: 12px;
-}
+    font-weight: 400;
+    letter-spacing: 0.5px;
+}}
 
-QLabel#BadgeWarn {
-    background-color: rgba(196, 62, 50, 0.20);
-    color: #F28E82;
-    border: 1px solid #B8332A;
-    border-radius: 4px;
-    padding: 2px 8px;
-    font-weight: 600;
-    font-size: 12px;
-}
+QLabel#BadgeOk {{
+    color: #9DC38C;
+}}
 
-QLabel#BadgeGold {
-    background-color: rgba(170, 178, 188, 0.12);
-    color: #D5D9DE;
-    border: 1px solid #454D56;
-    border-radius: 4px;
-    padding: 2px 8px;
-    font-weight: 600;
-    font-size: 12px;
-}
+QLabel#BadgeWarn {{
+    color: #E2A95C;
+}}
 
-QPushButton {
-    background-color: #1E2228;
-    color: #EAE6DE;
-    border: 1px solid #343B44;
-    border-radius: 6px;
+QLabel#BadgeGold {{
+    color: #D6CBB8;
+    font-size: 13px;
+}}
+
+/* --- Buttons ----------------------------------------------------------------- */
+
+QPushButton {{
+    background: rgba(246, 235, 219, 200);
+    color: {INK.name()};
+    border: 1px solid {PANEL_BORDER.name()};
+    border-radius: 2px;
     padding: 6px 13px;
     font-weight: 600;
-}
+}}
 
-QPushButton:hover {
-    background-color: #272C34;
-    border-color: #78B0C2;
-    color: #FFFFFF;
-}
+QPushButton:hover {{
+    background: #FBF1E4;
+    border-color: {VERMILION.name()};
+    color: {VERMILION_DEEP.name()};
+}}
 
-QPushButton:pressed {
-    background-color: #171A1F;
-}
+QPushButton:pressed {{
+    background: {PAPER_DEEP.name()};
+}}
 
-QPushButton:disabled {
-    color: #5C626A;
-    border-color: #252A30;
-    background-color: #14171B;
-}
+QPushButton:disabled {{
+    color: #A2947F;
+    border-color: #CCC0A8;
+    background: rgba(232, 224, 206, 130);
+}}
 
-QPushButton#PrimaryGoldBtn {
-    background-color: #8F2720;
-    color: #FFF3EE;
-    border: 1px solid #C94538;
-}
-
-QPushButton#PrimaryGoldBtn:hover {
-    background-color: #A93128;
-    border-color: #DF5A4D;
-}
-
-QPushButton#VermilionBtn {
-    background-color: #261819;
-    color: #F2B4AC;
-    border: 1px solid #A6342C;
-}
-
-QPushButton#VermilionBtn:hover {
-    background-color: #3A1F20;
-    border-color: #D44E44;
-    color: #FFF0EE;
-}
-
-QPushButton#SlotPill {
-    background-color: #171A1E;
-    color: #7D848D;
-    border: 1px solid #2A3038;
-    border-radius: 6px;
-    padding: 5px 9px;
-    font-size: 12px;
-}
-
-QPushButton#SlotPill[active="true"] {
-    color: #DFDBD2;
-    border-color: #3B424B;
-    background-color: #20242A;
-}
-
-QPushButton#SlotPill:checked {
-    background-color: #1C2A30;
-    color: #A8DCEB;
-    border: 1px solid #6CA9BC;
-}
-
-QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTextEdit, QPlainTextEdit {
-    background-color: #14171B;
-    color: #EAE6DE;
-    border: 1px solid #2F363F;
-    border-radius: 6px;
-    padding: 5px 8px;
-    selection-background-color: #2E5563;
-}
-
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QTextEdit:focus {
-    border-color: #6CA9BC;
-}
-
-QComboBox::drop-down {
+QPushButton#PrimaryGoldBtn {{
+    background: transparent;
+    color: #FFF4E0;
     border: none;
-    width: 22px;
-}
+    padding: 8px 18px;
+    font-family: "{callig}";
+    font-size: 20px;
+    font-weight: 400;
+    letter-spacing: 1px;
+}}
 
-QComboBox QAbstractItemView {
-    background-color: #171A1F;
-    color: #EAE6DE;
-    border: 1px solid #3D454F;
-    selection-background-color: #26353D;
-}
-
-QMenu {
-    background-color: #171A1F;
-    color: #EAE6DE;
-    border: 1px solid #3D454F;
-    padding: 4px;
-}
-
-QMenu::item {
-    padding: 6px 24px 6px 10px;
-    border-radius: 4px;
-}
-
-QMenu::item:selected {
-    background-color: #26353D;
-    color: #F2EEE6;
-}
-
-QMenu::separator {
-    height: 1px;
-    background: #2C323B;
-    margin: 4px 8px;
-}
-
-QTabWidget::pane {
-    border: 1px solid #2B3139;
-    background-color: #14171B;
-    border-radius: 6px;
-    top: -1px;
-}
-
-QTabBar::tab {
-    background-color: #171A1F;
-    color: #8E949B;
-    border: 1px solid #2B3139;
-    border-bottom: none;
-    border-top-left-radius: 6px;
-    border-top-right-radius: 6px;
-    padding: 8px 16px;
-    margin-right: 4px;
+QPushButton#VermilionBtn {{
+    background-color: {VERMILION_DEEP.name()};
+    color: #FFF1DD;
+    border: 1px solid {BRASS.name()};
     font-weight: 600;
-}
+    padding: 4px 10px;
+    font-size: 12px;
+}}
 
-QTabBar::tab:selected {
-    background-color: #1E2228;
-    color: #F2EEE6;
-    border-color: #3A424C;
-    border-top: 2px solid #C83E2B;
-}
+QPushButton#VermilionBtn:hover {{
+    background-color: {VERMILION.name()};
+    border-color: {BRASS_LIGHT.name()};
+}}
 
-QTabBar::tab:hover:!selected {
-    color: #EAE6DE;
-    background-color: #1B1F25;
-}
+QPushButton#HeaderBtn {{
+    background: transparent;
+    color: {LACQUER_MUTED.name()};
+    border: 1px solid transparent;
+    padding: 3px 6px;
+    font-size: 14px;
+    font-weight: 600;
+}}
 
-QListWidget {
-    background-color: #121518;
-    border: 1px solid #2B3139;
-    border-radius: 6px;
-    outline: none;
-    padding: 4px;
-}
+QPushButton#HeaderBtn::menu-indicator {{
+    image: none;
+    width: 0px;
+}}
 
-QListWidget::item {
-    background-color: #171A1F;
-    border: 1px solid #272D35;
-    border-radius: 6px;
-    padding: 8px 10px;
-    margin-bottom: 5px;
-}
+QPushButton#HeaderBtn:hover {{
+    background: rgba(227, 196, 125, 28);
+    border-color: rgba(196, 154, 74, 140);
+    color: {LACQUER_INK.name()};
+}}
 
-QListWidget::item:selected {
-    background-color: #1D272D;
-    border: 1px solid #6CA9BC;
-    color: #F2F0EC;
-}
-
-QListWidget::item:hover:!selected {
-    background-color: #1E2229;
-    border-color: #3E4752;
-}
-
-QTableWidget, QHeaderView::section, QTableCornerButton::section {
-    background-color: #14171B;
-    color: #EAE6DE;
-    gridline-color: #242930;
-    border: 1px solid #2B3139;
-}
-
-QTableCornerButton::section {
-    background-color: #1C2026;
+QPushButton#BackLinkBtn {{
+    background: transparent;
+    color: {INK.name()};
     border: none;
-    border-bottom: 1px solid #353C45;
-    border-right: 1px solid #262C34;
-}
+    border-bottom: 1.2px solid rgba(59, 46, 36, 165);
+    border-radius: 0px;
+    padding: 1px 4px 3px 0px;
+    font-size: 13px;
+    font-weight: 700;
+}}
 
-QTableWidget {
-    border-radius: 6px;
-    alternate-background-color: #171B20;
-    selection-background-color: #24343D;
-    selection-color: #F5F2EC;
-}
+QPushButton#BackLinkBtn:hover {{
+    color: {VERMILION.name()};
+    border-bottom-color: {VERMILION.name()};
+    background: transparent;
+}}
 
-QHeaderView::section {
-    background-color: #1C2026;
-    color: #D6D1C7;
-    padding: 6px 8px;
+QPushButton#HeroGhostBtn {{
+    background: rgba(235, 213, 189, 95);
+    color: {INK_SOFT.name()};
+    border: 1px solid rgba(142, 123, 103, 95);
+    border-radius: 2px;
+    padding: 2px 8px;
+    max-height: 24px;
+    font-size: 11px;
+    font-weight: 600;
+}}
+
+QPushButton#HeroGhostBtn::menu-indicator {{
+    image: none;
+    width: 0px;
+}}
+
+QTabWidget QComboBox {{
+    background: rgba(235, 213, 189, 105);
+    border: 1px solid rgba(142, 123, 103, 95);
+    padding: 2px 8px;
+    max-height: 24px;
+    font-size: 11px;
+}}
+
+QPushButton#HeroGhostBtn:hover {{
+    background: rgba(246, 235, 219, 220);
+    border-color: {VERMILION.name()};
+    color: {VERMILION.name()};
+}}
+
+QPushButton#FilterToggleBtn {{
+    background: rgba(244, 230, 210, 120);
+    color: {INK_MUTED.name()};
+    border: 1px solid rgba(142, 123, 103, 150);
+    border-radius: 2px;
+    padding: 4px 9px;
+    font-size: 12px;
+}}
+
+QPushButton#FilterToggleBtn:hover, QPushButton#FilterToggleBtn:checked {{
+    background: rgba(155, 37, 20, 24);
+    border-color: {VERMILION.name()};
+    color: {VERMILION.name()};
+}}
+
+QPushButton#ViewToggleBtn {{
+    background: rgba(246, 236, 220, 125);
+    color: {INK_SOFT.name()};
+    border: 1px solid rgba(140, 116, 88, 155);
+    border-radius: 2px;
+    padding: 3px 9px;
+    font-size: 12px;
+    font-weight: 600;
+}}
+
+QPushButton#ViewToggleBtn:hover, QPushButton#ViewToggleBtn:checked {{
+    background: rgba(250, 240, 224, 195);
+    border-color: {VERMILION.name()};
+    color: {VERMILION.name()};
+}}
+
+QPushButton#EncounterMenuBtn {{
+    text-align: left;
+    background: rgba(250, 242, 229, 235);
+    color: {INK.name()};
+    border: 1px solid {PANEL_BORDER.name()};
+    border-radius: 2px;
+    padding: 6px 24px 6px 10px;
+    font-weight: 500;
+}}
+
+QPushButton#EncounterMenuBtn:hover, QPushButton#EncounterMenuBtn:pressed {{
+    background: #FBF1E4;
+    border-color: {VERMILION.name()};
+    color: {INK.name()};
+}}
+
+QPushButton#LacquerActionBtn {{
+    background: transparent;
+    color: #D6CBB8;
+    border: 1px solid rgba(196, 154, 74, 85);
+    border-radius: 2px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 600;
+}}
+
+QPushButton#LacquerActionBtn:hover {{
+    background: rgba(155, 37, 20, 175);
+    border-color: {BRASS_LIGHT.name()};
+    color: #FFF4E0;
+}}
+
+QComboBox#LacquerCombo {{
+    background: rgba(36, 31, 26, 210);
+    color: #E3D8C5;
+    border: 1px solid rgba(166, 155, 141, 90);
+    border-radius: 2px;
+    padding: 2px 18px 2px 8px;
+    font-size: 11px;
+}}
+
+QPushButton#WindowControlBtn, QPushButton#WindowCloseBtn {{
+    min-width: 28px;
+    max-width: 28px;
+    min-height: 28px;
+    max-height: 28px;
+    padding: 0;
+    background: transparent;
+    color: #D4C8B4;
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: 500;
+}}
+
+QPushButton#WindowControlBtn:hover {{
+    background: rgba(227, 196, 125, 30);
+    color: #FFF1D1;
+}}
+
+QPushButton#WindowCloseBtn:hover {{
+    background: {VERMILION_DEEP.name()};
+    color: #FFF4DE;
+}}
+
+QPushButton#LiveSaveBtn {{
+    text-align: left;
+    background: rgba(246, 235, 219, 200);
+    border: 1px solid {PANEL_BORDER.name()};
+    color: {INK.name()};
+    padding: 6px 12px;
+}}
+
+/* --- Inputs ------------------------------------------------------------------ */
+
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTextEdit, QPlainTextEdit {{
+    background: rgba(247, 236, 220, 175);
+    color: {INK.name()};
+    border: 1px solid {PANEL_BORDER.name()};
+    border-radius: 2px;
+    padding: 6px 10px;
+    selection-background-color: {VERMILION.name()};
+    selection-color: #FFF5E1;
+}}
+
+QLineEdit#SearchEdit {{
+    background: rgba(244, 229, 210, 75);
+    color: {INK.name()};
+    border: 1px solid #7C6A56;
+    border-radius: 2px;
+    padding: 5px 28px 5px 30px;
+    font-size: 13px;
+}}
+
+QLineEdit#ItemSearchEdit {{
+    background: rgba(244, 229, 210, 78);
+    color: {INK.name()};
+    border: 1px solid #7C6A56;
+    border-radius: 2px;
+    padding: 4px 24px 4px 28px;
+    font-size: 12px;
+}}
+
+QLineEdit#ItemSearchEdit:focus {{
+    background: rgba(248, 238, 224, 185);
+    border-color: {VERMILION.name()};
+}}
+
+QLineEdit#SearchEdit:focus {{
+    background: rgba(248, 238, 224, 185);
+    border-color: {VERMILION.name()};
+}}
+
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus,
+QTextEdit:focus, QPlainTextEdit:focus {{
+    border-color: {VERMILION.name()};
+}}
+
+QComboBox::drop-down {{
+    border: none;
+    width: 20px;
+}}
+
+QComboBox QAbstractItemView {{
+    background-color: {PAPER_LIGHT.name()};
+    color: {INK.name()};
+    border: 1px solid {PANEL_BORDER.name()};
+    selection-background-color: {VERMILION.name()};
+    selection-color: #FFF5E1;
+    outline: none;
+}}
+
+QGroupBox {{
+    background: rgba(248, 240, 226, 140);
+    border: 1px solid {PANEL_BORDER.name()};
+    margin-top: 12px;
+    padding: 10px 8px 8px 8px;
+}}
+
+QGroupBox::title {{
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 5px;
+    color: {INK_SOFT.name()};
+    font-weight: 700;
+}}
+
+/* --- Menus ------------------------------------------------------------------- */
+
+QMenu {{
+    background-color: {PAPER_LIGHT.name()};
+    color: {INK.name()};
+    border: 1px solid {PANEL_BORDER.name()};
+    padding: 4px;
+}}
+
+QMenu::item {{
+    padding: 6px 24px 6px 12px;
+    border-radius: 1px;
+}}
+
+QMenu::item:selected {{
+    background-color: {VERMILION.name()};
+    color: #FFF5E1;
+}}
+
+QMenu::separator {{
+    height: 1px;
+    background: #D0C0A0;
+    margin: 4px 8px;
+}}
+
+/* --- Tabs -------------------------------------------------------------------- */
+
+QTabWidget::pane {{
+    border: none;
+    background: transparent;
+    top: 0px;
+}}
+
+QTabBar {{
+    background: transparent;
+    border: none;
+}}
+
+/* --- Lists / tables / scroll -------------------------------------------------- */
+
+QListWidget {{
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 2px 0;
+}}
+
+QListWidget::item {{
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0 0 10px 0;
+}}
+
+QListWidget#InvGalleryList {{
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 2px 0;
+}}
+
+QListWidget#InvGalleryList::item {{
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+}}
+
+QTableWidget, QHeaderView::section, QTableCornerButton::section {{
+    background-color: rgba(247, 236, 220, 210);
+    color: {INK.name()};
+    gridline-color: #D3C1A6;
+    border: 1px solid {PANEL_BORDER.name()};
+}}
+
+QTableWidget {{
+    alternate-background-color: rgba(235, 216, 192, 120);
+    selection-background-color: {VERMILION.name()};
+    selection-color: #FFF5E1;
+}}
+
+QHeaderView::section {{
+    background-color: #E2CCB0;
+    color: {INK_SOFT.name()};
+    padding: 8px 10px;
     font-weight: 700;
     border: none;
-    border-bottom: 1px solid #353C45;
-    border-right: 1px solid #262C34;
-}
+    border-bottom: 1px solid {PANEL_BORDER.name()};
+}}
 
-QProgressBar {
-    background-color: #101215;
-    border: 1px solid #2B3139;
-    border-radius: 4px;
-    height: 10px;
+QProgressBar {{
+    background: rgba(122, 100, 66, 30);
+    border: 1px solid #B59D7B;
+    border-radius: 1px;
+    height: 8px;
     text-align: center;
     color: transparent;
-}
+}}
 
-QProgressBar::chunk {
-    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #3C7080, stop:1 #7EB8C9);
-    border-radius: 3px;
-}
+QProgressBar::chunk {{
+    background-color: {VERMILION.name()};
+}}
 
-QProgressBar#HpBar::chunk {
-    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #7A1F1A, stop:1 #CE3E32);
-}
+QProgressBar#HpBar::chunk {{
+    background-color: {VERMILION_DEEP.name()};
+}}
 
-QProgressBar#GuardBar::chunk {
-    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #8E5B20, stop:1 #D49840);
-}
+QProgressBar#GuardBar::chunk {{
+    background-color: {BRASS.name()};
+}}
 
-QCheckBox {
+QCheckBox {{
     spacing: 8px;
-    color: #EAE6DE;
-}
+    color: {INK_SOFT.name()};
+}}
 
-QCheckBox::indicator {
-    width: 16px;
-    height: 16px;
-    border: 1px solid #454D57;
-    border-radius: 4px;
-    background-color: #14171B;
-}
+QCheckBox::indicator {{
+    width: 15px;
+    height: 15px;
+    border: 1px solid #9E8565;
+    border-radius: 1px;
+    background: #F7EEE0;
+}}
 
-QCheckBox::indicator:checked {
-    background-color: #B8332A;
-    border-color: #D9564A;
-}
+QCheckBox::indicator:checked {{
+    background: {VERMILION.name()};
+    border-color: {BRASS.name()};
+}}
 
-QSplitter::handle {
-    background-color: #22262C;
-    width: 3px;
-}
+QScrollBar:vertical {{
+    background: transparent;
+    width: 7px;
+    margin: 2px 0;
+}}
 
-QScrollBar:vertical {
-    background: #13161A;
-    width: 10px;
-    border-radius: 5px;
-}
+QScrollBar::handle:vertical {{
+    background: rgba(138, 114, 84, 130);
+    min-height: 28px;
+    border-radius: 3px;
+}}
 
-QScrollBar::handle:vertical {
-    background: #333A43;
-    min-height: 24px;
-    border-radius: 5px;
-}
+QScrollBar::handle:vertical:hover {{
+    background: {VERMILION.name()};
+}}
 
-QScrollBar::handle:vertical:hover {
-    background: #5B6673;
-}
+QScrollBar:horizontal {{
+    background: transparent;
+    height: 7px;
+    margin: 0 2px;
+}}
+
+QScrollBar::handle:horizontal {{
+    background: rgba(138, 114, 84, 130);
+    min-width: 28px;
+    border-radius: 3px;
+}}
 
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
-QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
-    height: 0px;
-    width: 0px;
-}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
+    height: 0;
+    width: 0;
+}}
 
-QScrollBar:horizontal {
-    background: #13161A;
-    height: 10px;
-    border-radius: 5px;
-}
+QScrollBar::add-page, QScrollBar::sub-page {{
+    background: transparent;
+}}
 
-QScrollBar::handle:horizontal {
-    background: #333A43;
-    min-width: 24px;
-    border-radius: 5px;
-}
+/* --- Chrome ------------------------------------------------------------------ */
 
-QScrollBar::handle:horizontal:hover {
-    background: #5B6673;
-}
+QStatusBar {{
+    background-color: {LACQUER.name()};
+    color: #B9AC93;
+    border-top: 1px solid {BRASS.name()};
+    font-size: 12px;
+}}
 
-QStatusBar {
-    background-color: #13161A;
-    color: #8E949B;
-    border-top: 1px solid #262B32;
-}
+QStatusBar::item {{
+    border: none;
+}}
+
+QToolTip {{
+    background-color: {PAPER_LIGHT.name()};
+    color: {INK.name()};
+    border: 1px solid {PANEL_BORDER.name()};
+    padding: 5px 8px;
+}}
 """
 
 
+_CACHED_QSS: Optional[str] = None
+
+
+def __getattr__(name: str):
+    if name == "SEKIRO_QSS":
+        global _CACHED_QSS
+        if _CACHED_QSS is None:
+            _CACHED_QSS = build_stylesheet()
+        return _CACHED_QSS
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def create_app_icon(size: int = 64) -> QIcon:
-    """Return the Sekiro crest app icon, preferring the generated sumi-e crest artwork."""
+    """Return the Ashina crest app icon."""
     from .icons import ASSETS_DIR, load_app_logo_pixmap
 
-    if (ASSETS_DIR / "logo_crest.png").exists():
+    ico = ASSETS_DIR / "app.ico"
+    if ico.exists():
+        icon = QIcon(str(ico))
+        if not icon.isNull() and not icon.pixmap(size, size).isNull():
+            return icon
+
+    logo = ASSETS_DIR / "logo_crest.png"
+    if logo.exists():
         return QIcon(load_app_logo_pixmap(size))
 
+    return QIcon(_fallback_crest(size))
+
+
+def _fallback_crest(size: int) -> QPixmap:
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.transparent)
 
@@ -438,17 +745,14 @@ def create_app_icon(size: int = 64) -> QIcon:
     cy = size / 2.0
     r = size * 0.44
 
-    # Dark Ashina slate circle background
-    painter.setBrush(QBrush(QColor("#14171B")))
-    painter.setPen(QPen(QColor("#A8B0B8"), max(2.0, size * 0.05)))
+    painter.setBrush(QBrush(QColor(INK_STRONG)))
+    painter.setPen(QPen(QColor(LACQUER_INK), max(2.0, size * 0.05)))
     painter.drawEllipse(QPointF(cx, cy), r, r)
 
-    # Inner vermilion ring
     painter.setBrush(Qt.NoBrush)
-    painter.setPen(QPen(QColor("#C83E2B"), max(1.5, size * 0.03)))
+    painter.setPen(QPen(QColor(VERMILION), max(1.5, size * 0.03)))
     painter.drawEllipse(QPointF(cx, cy), r * 0.72, r * 0.72)
 
-    # Stylized ivory shinobi crest
     diamond = QPolygonF(
         [
             QPointF(cx, cy - r * 0.62),
@@ -457,13 +761,12 @@ def create_app_icon(size: int = 64) -> QIcon:
             QPointF(cx - r * 0.24, cy),
         ]
     )
-    painter.setBrush(QBrush(QColor("#E2DDD3")))
+    painter.setBrush(QBrush(QColor(LACQUER_INK)))
     painter.setPen(Qt.NoPen)
     painter.drawPolygon(diamond)
 
-    # Center crimson core
-    painter.setBrush(QBrush(QColor("#C83E2B")))
+    painter.setBrush(QBrush(QColor(VERMILION)))
     painter.drawEllipse(QPointF(cx, cy), r * 0.14, r * 0.14)
 
     painter.end()
-    return QIcon(pixmap)
+    return pixmap

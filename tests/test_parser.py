@@ -66,7 +66,7 @@ class TestSekiroParser(unittest.TestCase):
         self.assertIn("归佛", item_names)
         self.assertIn("楔丸", item_names)
         self.assertIn("少主的守护铃", item_names)
-        self.assertIn("黑火药", item_names)
+        self.assertIn("黑色火硝", item_names)
 
     def test_md5_corruption_detection_and_repair(self) -> None:
         raw = bytearray(generate_sample_save(variant=0))
@@ -120,11 +120,11 @@ class TestSekiroParser(unittest.TestCase):
         self.assertEqual(deltas["sen"], 24680 - 1850)
         self.assertEqual(deltas["gourd_uses"], 5)  # 5 -> 10
         self.assertIn("剑圣 苇名一心", slot0_diff.newly_defeated_bosses)
-        self.assertIn("心中弦一郎", slot0_diff.newly_defeated_bosses)
+        self.assertIn("心中的弦一郎", slot0_diff.newly_defeated_bosses)
         self.assertIn("苇名七本枪 山内式部利胜", slot0_diff.newly_defeated_elites)
         self.assertIn("孤影众 太刀足", slot0_diff.newly_defeated_elites)
-        self.assertIn("水生凛", slot0_diff.newly_defeated_elites)
-        self.assertIn("无首（城邑钟鬼山道）", slot0_diff.newly_defeated_elites)
+        self.assertIn("水生的凛", slot0_diff.newly_defeated_elites)
+        self.assertIn("哼将无首（城邑）", slot0_diff.newly_defeated_elites)
         self.assertIn("七面武士（源之宫瀑布下）", slot0_diff.newly_defeated_elites)
 
     def test_boss_progress_routes_and_pending_memory(self) -> None:
@@ -135,7 +135,7 @@ class TestSekiroParser(unittest.TestCase):
         self.assertEqual(bp0.route, "early")
         self.assertEqual(bp0.defeated_base, 2)
         self.assertEqual(bp0.reachable_base_total, 14)
-        self.assertEqual([s.boss.name_cn for s in bp0.defeated_list], ["鬼形部", "幻影蝴蝶"])
+        self.assertEqual([s.boss.name_cn for s in bp0.defeated_list], ["鬼形部", "幻影之蝶"])
         rem_names = {s.boss.name_cn for s in bp0.remaining_base_list}
         self.assertIn("苇名弦一郎", rem_names)
         self.assertIn("剑圣 苇名一心", rem_names)
@@ -148,7 +148,7 @@ class TestSekiroParser(unittest.TestCase):
         self.assertEqual(bp1.defeated_base, 13)
         self.assertEqual(bp1.reachable_base_total, 13)
         self.assertEqual(bp1.defeated_inner, 1)
-        self.assertEqual([s.boss.name_cn for s in bp1.remaining_inner_list], ["心中义父", "心中一心"])
+        self.assertEqual([s.boss.name_cn for s in bp1.remaining_inner_list], ["心中的义父", "心中的一心"])
         shura_status = next(s for s in bp1.statuses if s.boss.boss_id == "isshin_shura")
         self.assertEqual(shura_status.state, "locked_other_route")
 
@@ -201,7 +201,7 @@ class TestSekiroParser(unittest.TestCase):
         self.assertEqual(ep0.general_defeated, 4)
         defeated_names0 = {s.elite.name_cn for s in ep0.defeated_list}
         for gen_name in (
-            "武士大将 山内重则",
+            "组长 山内重则",
             "武士大将 河原田直盛",
             "武士大将 山内典膳",
             "武士大将 松本内藏佑",

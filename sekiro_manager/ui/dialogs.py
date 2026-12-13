@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import List, Optional, Tuple
 
-from PyQt5.QtCore import QSize, Qt
+from PyQt5.QtCore import QSize, Qt, pyqtSignal
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QCheckBox,
@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QMessageBox,
     QPushButton,
     QSpinBox,
@@ -56,66 +57,87 @@ def _encounter_icon(opt: EncounterOption, size: int = 28) -> QIcon:
     return QIcon(pm)
 
 
-def _setup_encounter_combos(
-    map_combo: QComboBox,
-    boss_combo: QComboBox,
-    include_unassigned: bool = True,
-    selected_map: str = "",
-    selected_boss_id: str = "",
-) -> None:
-    """Wire cascading Map -> Boss/Elite combo boxes with real Sekiro portrait icons."""
-    encounters_by_map = dict(get_encounters_by_map())
-    boss_combo.setIconSize(QSize(26, 26))
+class _EncounterMenuButton(QPushButton):
+    """Single-click cascading submenu picker: 地点 -> [Boss / 精英] -> immediate selection."""
 
-    map_combo.blockSignals(True)
-    map_combo.clear()
-    if include_unassigned:
-        map_combo.addItem("不指定地图", "")
-    for map_name, opts in encounters_by_map.items():
-        boss_cnt = sum(1 for o in opts if o.kind == "boss")
-        elite_cnt = len(opts) - boss_cnt
-        label = f"{map_name} ({boss_cnt} Boss / {elite_cnt} 精英)"
-        map_combo.addItem(label, map_name)
+    selectionChanged = pyqtSignal()
 
-    target_map = selected_map
-    if selected_boss_id and not target_map:
-        found = find_encounter(selected_boss_id)
-        if found is not None:
-            target_map = found.map_name
+    def __init__(
+        self,
+        include_unassigned: bool = True,
+        selected_map: str = "",
+        selected_boss_id: str = "",
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("EncounterMenuBtn")
+        self.setCursor(Qt.PointingHandCursor)
+        self.setIconSize(QSize(22, 22))
+        self._include_unassigned = include_unassigned
+        self._map_name = selected_map
+        self._option: Optional[EncounterOption] = None
 
-    if target_map:
-        m_idx = map_combo.findData(target_map)
-        if m_idx >= 0:
-            map_combo.setCurrentIndex(m_idx)
-        elif not include_unassigned and map_combo.count() > 0:
-            map_combo.setCurrentIndex(0)
-    elif not include_unassigned and map_combo.count() > 0:
-        map_combo.setCurrentIndex(0)
-    map_combo.blockSignals(False)
+        encounters_by_map = dict(get_encounters_by_map())
+        if selected_boss_id:
+            found = find_encounter(selected_boss_id)
+            if found is not None:
+                self._option = found
+                self._map_name = found.map_name
+        elif not include_unassigned and encounters_by_map:
+            first_map, first_opts = next(iter(encounters_by_map.items()))
+            self._map_name = first_map
+            self._option = first_opts[0] if first_opts else None
 
-    def _populate_bosses(initial_boss_id: str = "") -> None:
-        m_name = map_combo.currentData() or ""
-        boss_combo.blockSignals(True)
-        boss_combo.clear()
+        menu = QMenu(self)
         if include_unassigned:
-            boss_combo.addItem("不指定 Boss / 精英", None)
-        for opt in encounters_by_map.get(m_name, []):
-            prefix = "[Boss]" if opt.kind == "boss" else "[精英]"
-            boss_combo.addItem(_encounter_icon(opt, 26), f"{prefix} {opt.name_cn}", opt)
-        if initial_boss_id:
-            for i in range(boss_combo.count()):
-                data = boss_combo.itemData(i)
-                if isinstance(data, EncounterOption) and data.target_id == initial_boss_id:
-                    boss_combo.setCurrentIndex(i)
-                    break
-        boss_combo.blockSignals(False)
+            clear_act = menu.addAction("不指定地点 / Boss")
+            clear_act.triggered.connect(lambda: self._pick("", None))
+            menu.addSeparator()
 
-    _populate_bosses(selected_boss_id)
-    map_combo.currentIndexChanged.connect(lambda _idx: _populate_bosses(""))
+        for map_name, opts in encounters_by_map.items():
+            boss_cnt = sum(1 for o in opts if o.kind == "boss")
+            elite_cnt = len(opts) - boss_cnt
+            sub = menu.addMenu(f"{map_name} ({boss_cnt} Boss / {elite_cnt} 精英)")
+            if include_unassigned:
+                map_only = sub.addAction(f"仅标记地点：{map_name}")
+                map_only.triggered.connect(lambda _c=False, m=map_name: self._pick(m, None))
+                sub.addSeparator()
+            for opt in opts:
+                prefix = "[Boss]" if opt.kind == "boss" else "[精英]"
+                act = sub.addAction(_encounter_icon(opt, 22), f"{prefix} {opt.name_cn}")
+                act.triggered.connect(lambda _c=False, m=map_name, o=opt: self._pick(m, o))
+
+        self.setMenu(menu)
+        self._sync_label()
+
+    def _pick(self, map_name: str, opt: Optional[EncounterOption]) -> None:
+        self._map_name = map_name
+        self._option = opt
+        self._sync_label()
+        self.selectionChanged.emit()
+
+    def _sync_label(self) -> None:
+        if self._option is not None:
+            self.setIcon(_encounter_icon(self._option, 22))
+            self.setText(f"{self._option.map_name} · {self._option.name_cn}")
+        elif self._map_name:
+            self.setIcon(QIcon())
+            self.setText(f"{self._map_name}（仅地点）")
+        else:
+            self.setIcon(QIcon())
+            self.setText("不指定地点 / Boss")
+
+    def selected_option(self) -> Optional[EncounterOption]:
+        return self._option
+
+    def selected_classification(self) -> Tuple[str, str, str, str]:
+        if self._option is not None:
+            return self._option.map_name, self._option.target_id, self._option.kind, self._option.name_cn
+        return self._map_name, "", "", ""
 
 
 class BossQuickSaveDialog(QDialog):
-    """Quickly save and classify a Boss/Elite pre-fight checkpoint grouped by Sekiro map."""
+    """Quickly save and classify a Boss/Elite pre-fight checkpoint via 1-click cascading menu."""
 
     def __init__(
         self,
@@ -124,7 +146,7 @@ class BossQuickSaveDialog(QDialog):
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Boss 战前快速分类存档")
+        self.setWindowTitle("自定义备份")
         self.setMinimumWidth(480)
         self._user_edited_name = False
 
@@ -146,7 +168,7 @@ class BossQuickSaveDialog(QDialog):
         prev_info = QVBoxLayout()
         prev_info.setSpacing(2)
         self.preview_title = QLabel("请选择要备战的 Boss / 精英")
-        self.preview_title.setStyleSheet("font-size: 14px; font-weight: 700; color: #F0ECE4;")
+        self.preview_title.setStyleSheet("font-size: 14px; font-weight: 700; color: #2C2117;")
         self.preview_meta = QLabel("")
         self.preview_meta.setObjectName("MutedLabel")
         self.preview_meta.setWordWrap(True)
@@ -158,11 +180,7 @@ class BossQuickSaveDialog(QDialog):
         form = QFormLayout()
         form.setSpacing(9)
 
-        self.map_combo = QComboBox()
-        self.boss_combo = QComboBox()
-        _setup_encounter_combos(
-            self.map_combo,
-            self.boss_combo,
+        self.encounter_btn = _EncounterMenuButton(
             include_unassigned=False,
             selected_map=default_map,
             selected_boss_id=default_boss_id,
@@ -180,33 +198,27 @@ class BossQuickSaveDialog(QDialog):
 
         self.note_edit = QTextEdit()
         self.note_edit.setFixedHeight(68)
-        self.note_edit.setPlaceholderText("可选备注：糖/飞雪状态、义手搭配或二阶段打法...")
+        self.note_edit.setPlaceholderText("可选备注：糖 / 飞雪状态、义手搭配或打法要点…")
 
-        self.pinned_check = QCheckBox("置顶锁定（防止被自动备份清理覆盖，推荐开启）")
-        self.pinned_check.setChecked(True)
-
-        form.addRow("选择地图：", self.map_combo)
-        form.addRow("对应 Boss / 精英：", self.boss_combo)
+        form.addRow("地点 / Boss：", self.encounter_btn)
         form.addRow("快照名称：", self.name_edit)
         form.addRow("分类标签：", self.tag_combo)
         form.addRow("备注说明：", self.note_edit)
-        form.addRow("", self.pinned_check)
         layout.addLayout(form)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("立即备份并归类")
-        buttons.button(QDialogButtonBox.Ok).setObjectName("PrimaryGoldBtn")
+        buttons.button(QDialogButtonBox.Ok).setText("立即备份")
+        buttons.button(QDialogButtonBox.Ok).setObjectName("VermilionBtn")
         buttons.button(QDialogButtonBox.Cancel).setText("取消")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
-        self.map_combo.currentIndexChanged.connect(lambda _i: self._sync_preview())
-        self.boss_combo.currentIndexChanged.connect(lambda _i: self._sync_preview())
+        self.encounter_btn.selectionChanged.connect(self._sync_preview)
         self._sync_preview()
 
     def _sync_preview(self) -> None:
-        opt = self.boss_combo.currentData()
+        opt = self.encounter_btn.selected_option()
         if isinstance(opt, EncounterOption):
             if opt.kind == "boss":
                 pm = get_boss_portrait_pixmap(
@@ -223,17 +235,13 @@ class BossQuickSaveDialog(QDialog):
                 self.name_edit.setText(f"{opt.name_cn} 战前")
 
     def values(self) -> Tuple[str, str, str, bool, str, str, str, str]:
-        opt = self.boss_combo.currentData()
-        map_name = opt.map_name if isinstance(opt, EncounterOption) else (self.map_combo.currentData() or "")
-        boss_id = opt.target_id if isinstance(opt, EncounterOption) else ""
-        boss_kind = opt.kind if isinstance(opt, EncounterOption) else ""
-        boss_name = opt.name_cn if isinstance(opt, EncounterOption) else ""
+        map_name, boss_id, boss_kind, boss_name = self.encounter_btn.selected_classification()
         default_name = f"{boss_name} 战前" if boss_name else ""
         return (
             self.name_edit.text().strip() or default_name,
             self.tag_combo.currentText().strip() or "Boss战前",
             self.note_edit.toPlainText().strip(),
-            self.pinned_check.isChecked(),
+            False,
             map_name,
             boss_id,
             boss_kind,
@@ -242,7 +250,7 @@ class BossQuickSaveDialog(QDialog):
 
 
 class EditSnapshotDialog(QDialog):
-    """Dialog to edit snapshot name, tag, Map/Boss classification, note, and pinned status."""
+    """Edit snapshot labels and optional map/Boss association with a 1-click cascading selector."""
 
     def __init__(
         self,
@@ -257,31 +265,26 @@ class EditSnapshotDialog(QDialog):
         boss_name: str = "",
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("编辑快照与地图 / Boss 归类")
-        self.setMinimumWidth(460)
-        self._init_boss_kind = boss_kind
-        self._init_boss_name = boss_name
+        del boss_kind, boss_name
+        self.setWindowTitle("编辑备份信息")
+        self.setMinimumWidth(440)
+        self._pinned = bool(pinned)
 
         layout = QVBoxLayout(self)
         form = QFormLayout()
         form.setSpacing(10)
 
         self.name_edit = QLineEdit(name)
-        self.name_edit.setPlaceholderText("例如：苇名弦一郎战前 / 源之宫存档")
-
+        self.name_edit.setPlaceholderText("例如：天守阁·弦一郎 战前")
         self.tag_combo = QComboBox()
         self.tag_combo.setEditable(True)
-        for t in DEFAULT_TAGS:
-            self.tag_combo.addItem(t)
+        for value in DEFAULT_TAGS:
+            self.tag_combo.addItem(value)
         if tag and self.tag_combo.findText(tag) == -1:
             self.tag_combo.addItem(tag)
         self.tag_combo.setCurrentText(tag or "手动快照")
 
-        self.map_combo = QComboBox()
-        self.boss_combo = QComboBox()
-        _setup_encounter_combos(
-            self.map_combo,
-            self.boss_combo,
+        self.encounter_btn = _EncounterMenuButton(
             include_unassigned=True,
             selected_map=map_name,
             selected_boss_id=boss_id,
@@ -289,22 +292,18 @@ class EditSnapshotDialog(QDialog):
 
         self.note_edit = QTextEdit()
         self.note_edit.setPlainText(note)
-        self.note_edit.setFixedHeight(85)
-        self.note_edit.setPlaceholderText("记录当前进度、Boss状态、分支选择等备注...")
-
-        self.pinned_check = QCheckBox("置顶锁定（防止被自动清理覆盖）")
-        self.pinned_check.setChecked(pinned)
+        self.note_edit.setFixedHeight(72)
+        self.note_edit.setPlaceholderText("可选备注…")
 
         form.addRow("快照名称：", self.name_edit)
         form.addRow("分类标签：", self.tag_combo)
-        form.addRow("关联地图：", self.map_combo)
-        form.addRow("关联 Boss / 精英：", self.boss_combo)
+        form.addRow("地点 / Boss：", self.encounter_btn)
         form.addRow("备注说明：", self.note_edit)
-        form.addRow("", self.pinned_check)
         layout.addLayout(form)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Ok).setText("保存")
+        buttons.button(QDialogButtonBox.Ok).setObjectName("VermilionBtn")
         buttons.button(QDialogButtonBox.Cancel).setText("取消")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
@@ -315,15 +314,11 @@ class EditSnapshotDialog(QDialog):
             self.name_edit.text().strip(),
             self.tag_combo.currentText().strip() or "手动快照",
             self.note_edit.toPlainText().strip(),
-            self.pinned_check.isChecked(),
+            self._pinned,
         )
 
     def classification(self) -> Tuple[str, str, str, str]:
-        opt = self.boss_combo.currentData()
-        if isinstance(opt, EncounterOption):
-            return opt.map_name, opt.target_id, opt.kind, opt.name_cn
-        chosen_map = self.map_combo.currentData() or ""
-        return chosen_map, "", "", ""
+        return self.encounter_btn.selected_classification()
 
 
 class SettingsDialog(QDialog):
@@ -331,7 +326,7 @@ class SettingsDialog(QDialog):
 
     def __init__(self, config: AppConfig, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("设置 — 只狼存档管理器")
+        self.setWindowTitle("设置 — 苇名藏书阁")
         self.setMinimumWidth(520)
         self._config = config
 
@@ -347,22 +342,33 @@ class SettingsDialog(QDialog):
         self.hotkeys_enabled.setChecked(config.hotkeys_enabled)
 
         self.hk_quick_save = QLineEdit(config.hotkey_quick_save)
-        self.quick_load_hotkey_enabled = QCheckBox("启用「快速恢复最新快照」快捷键（默认关闭，防误操作）")
+        self.quick_load_hotkey_enabled = QCheckBox("启用「快速读档」快捷键（恢复锚定目标，未锚定时恢复最新）")
         self.quick_load_hotkey_enabled.setChecked(config.hotkey_quick_load_enabled)
         self.hk_quick_load = QLineEdit(config.hotkey_quick_load)
         self.hk_quick_load.setEnabled(config.hotkey_quick_load_enabled)
         self.quick_load_hotkey_enabled.toggled.connect(self.hk_quick_load.setEnabled)
+
+        self.quick_load_confirm_double_press = QCheckBox(
+            "快捷键快速读档需在 3 秒内再按一次确认（防误触，推荐开启）"
+        )
+        self.quick_load_confirm_double_press.setChecked(
+            getattr(config, "quick_load_confirm_double_press", True)
+        )
+        self.quick_load_confirm_double_press.setEnabled(config.hotkey_quick_load_enabled)
+        self.quick_load_hotkey_enabled.toggled.connect(self.quick_load_confirm_double_press.setEnabled)
+
         self.hk_tagged_save = QLineEdit(config.hotkey_tagged_save)
 
-        hint = QLabel("支持格式如 F11、Ctrl+F6、Alt+F6、Ctrl+Shift+S（避免与系统占用冲突）")
+        hint = QLabel("支持 F10、Shift+F9、Ctrl+F6 等组合；推荐先对某个 Boss 战前备份点击「锚定读档」，游戏内连按两次快捷键即可无切窗恢复。")
         hint.setObjectName("MutedLabel")
         hint.setWordWrap(True)
 
         hk_form.addRow("", self.hotkeys_enabled)
-        hk_form.addRow("快速保存快照：", self.hk_quick_save)
+        hk_form.addRow("快速备份：", self.hk_quick_save)
         hk_form.addRow("", self.quick_load_hotkey_enabled)
-        hk_form.addRow("快速恢复最新快照：", self.hk_quick_load)
-        hk_form.addRow("命名标记保存：", self.hk_tagged_save)
+        hk_form.addRow("快速读档（锚定/最新）：", self.hk_quick_load)
+        hk_form.addRow("", self.quick_load_confirm_double_press)
+        hk_form.addRow("命名标记备份：", self.hk_tagged_save)
         hk_form.addRow("", hint)
         layout.addWidget(hk_group)
 
@@ -387,7 +393,7 @@ class SettingsDialog(QDialog):
 
         dir_row = QHBoxLayout()
         self.backup_dir_edit = QLineEdit(config.backup_dir)
-        browse_btn = QPushButton("浏览...")
+        browse_btn = QPushButton("浏览…")
         browse_btn.clicked.connect(self._browse_backup_dir)
         dir_row.addWidget(self.backup_dir_edit)
         dir_row.addWidget(browse_btn)
@@ -417,12 +423,22 @@ class SettingsDialog(QDialog):
         self.sync_bak = QCheckBox("恢复存档时同步更新 S0000.sl2.bak（推荐开启）")
         self.sync_bak.setChecked(config.sync_bak_on_restore)
 
+        self.backup_before_restore = QCheckBox(
+            "恢复存档前先自动备份当前游戏存档（默认关闭）"
+        )
+        self.backup_before_restore.setChecked(config.backup_before_restore)
+        self.backup_before_restore.setToolTip(
+            "默认关闭，避免反复挑战 Boss 读档时在列表中堆积大量自动备份。\n"
+            "若希望每次恢复前都留一份当前进度备份，可勾选此项。"
+        )
+
         self.minimize_tray = QCheckBox("点击窗口关闭按钮时最小化到系统托盘")
         self.minimize_tray.setChecked(config.minimize_to_tray)
 
         ui_form.addWidget(self.osd_enabled)
         ui_form.addLayout(sound_row)
         ui_form.addWidget(self.sync_bak)
+        ui_form.addWidget(self.backup_before_restore)
         ui_form.addWidget(self.minimize_tray)
         layout.addWidget(ui_group)
 
@@ -474,6 +490,7 @@ class SettingsDialog(QDialog):
         cfg.hotkey_quick_save = self.hk_quick_save.text().strip()
         cfg.hotkey_quick_load_enabled = self.quick_load_hotkey_enabled.isChecked()
         cfg.hotkey_quick_load = self.hk_quick_load.text().strip()
+        cfg.quick_load_confirm_double_press = self.quick_load_confirm_double_press.isChecked()
         cfg.hotkey_tagged_save = self.hk_tagged_save.text().strip()
         cfg.auto_watch_enabled = self.auto_watch_enabled.isChecked()
         cfg.auto_watch_debounce_sec = float(self.debounce_spin.value())
@@ -482,5 +499,6 @@ class SettingsDialog(QDialog):
         cfg.osd_enabled = self.osd_enabled.isChecked()
         cfg.sound_enabled = self.sound_enabled.isChecked()
         cfg.sync_bak_on_restore = self.sync_bak.isChecked()
+        cfg.backup_before_restore = self.backup_before_restore.isChecked()
         cfg.minimize_to_tray = self.minimize_tray.isChecked()
         return cfg

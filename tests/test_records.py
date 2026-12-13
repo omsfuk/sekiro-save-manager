@@ -390,7 +390,7 @@ class TestSlotDataRecordIntegration(unittest.TestCase):
         summary = analyze_boss_progress([], acquired_ids=[5300, 5301, 5311])
         defeated = {s.boss.name_cn for s in summary.defeated_list}
         self.assertIn("鬼形部", defeated)
-        self.assertIn("幻影蝴蝶", defeated)
+        self.assertIn("幻影之蝶", defeated)
         self.assertIn("剑圣 苇名一心", defeated)
         self.assertEqual(summary.route, "severance")
 
@@ -406,9 +406,9 @@ class TestSlotDataRecordIntegration(unittest.TestCase):
 
         self.assertTrue(sd.is_equipment_changed)
         self.assertIn("忍义手：机关长枪", sd.loadout_added)
-        self.assertIn("流派招式强化：新技", sd.loadout_added)
-        self.assertIn("忍义手：贯穿手里剑", sd.loadout_removed)
-        self.assertIn("流派招式强化：一文字 +1", sd.loadout_removed)
+        self.assertIn("秘传招式：秘传·樱舞", sd.loadout_added)
+        self.assertIn("忍义手：穿刺陀螺", sd.loadout_removed)
+        self.assertIn("流派招式：一字斩·二连", sd.loadout_removed)
         self.assertTrue(sd.location_moved)
         self.assertIsNotNone(sd.old_position)
         self.assertIsNotNone(sd.new_position)

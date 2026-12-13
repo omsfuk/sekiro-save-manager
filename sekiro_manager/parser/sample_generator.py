@@ -550,7 +550,7 @@ def generate_sample_save(steam_id: int = 76561198012345678, variant: int = 0) ->
                 (ITEM_TYPE_GOOD | 1000, 16),     # 纸人 (随身)
             ],
             key_items=[
-                (ITEM_TYPE_GOOD | 2000, 1),      # 少主的守护铃
+                (ITEM_TYPE_GOOD | 9010, 1),      # 少主的守护铃
                 (ITEM_TYPE_GOOD | 9000, 1),      # 忍者义手
                 (ITEM_TYPE_GOOD | 2500, 1),      # 苇名流秘籍
                 (ITEM_TYPE_GOOD | 2501, 1),      # 忍者体术秘籍
@@ -703,7 +703,7 @@ def generate_sample_save(steam_id: int = 76561198012345678, variant: int = 0) ->
                 (ITEM_TYPE_GOOD | 3250, 5),
                 (ITEM_TYPE_GOOD | 3720, 1),
                 (ITEM_TYPE_GOOD | 3980, 1),
-                (ITEM_TYPE_GOOD | 3990, 1),      # 纸人漂流 (弃牢七面)
+                (ITEM_TYPE_GOOD | 3800, 1),      # 纸人漂流 (弃牢七面)
                 (ITEM_TYPE_GOOD | 1000, 20),
             ],
             key_items=[
@@ -711,7 +711,7 @@ def generate_sample_save(steam_id: int = 76561198012345678, variant: int = 0) ->
                 (ITEM_TYPE_GOOD | 9000, 1),
                 (ITEM_TYPE_GOOD | 9010, 1),
                 (ITEM_TYPE_GOOD | 9060, 1),
-                (ITEM_TYPE_GOOD | 9404, 1),      # 爱哭鬼指环 (猿巢七面)
+                (ITEM_TYPE_GOOD | 9791, 1),      # 爱哭鬼指环 (猿巢七面)
                 (ITEM_TYPE_GOOD | 4100, 1),
                 (ITEM_TYPE_GOOD | 4109, 1),
                 (ITEM_TYPE_GOOD | 5300, 1),
@@ -731,8 +731,8 @@ def generate_sample_save(steam_id: int = 76561198012345678, variant: int = 0) ->
             ],
             storage_items=[
                 (ITEM_TYPE_GOOD | 1000, 697),
-                (ITEM_TYPE_GOOD | 6400, 6),
-                (ITEM_TYPE_GOOD | 6500, 4),
+                (ITEM_TYPE_GOOD | 6210, 6),
+                (ITEM_TYPE_GOOD | 6400, 4),
                 (ITEM_TYPE_GOOD | 3400, 42),
                 (ITEM_TYPE_GOOD | 3250, 30),
             ],
@@ -742,7 +742,7 @@ def generate_sample_save(steam_id: int = 76561198012345678, variant: int = 0) ->
                 for flag_id in (elite.defeat_flag, elite.reward_flag)
             ),
             acquired_goods=tuple(
-                [3000, 3020, 3350, 3360, 3370, 3380, 3390, 3400, 3440, 3250, 3720, 3980, 3990]
+                [3000, 3020, 3350, 3360, 3370, 3380, 3390, 3400, 3440, 3250, 3720, 3980, 3800]
                 # Severance run: every base boss except Isshin Ashina (5212/5312, Shura route)
                 + [pid for pid in range(5200, 5214) if pid != 5212]
                 + [pid for pid in range(5300, 5314) if pid != 5312]

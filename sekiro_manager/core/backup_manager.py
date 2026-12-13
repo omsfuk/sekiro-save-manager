@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import shutil
 import uuid
@@ -13,6 +14,8 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from sekiro_manager.parser import parse_save_file
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -61,6 +64,13 @@ def _atomic_copy(src: Path, dest: Path) -> None:
     os.replace(tmp_path, dest)
 
 
+def _atomic_write_bytes(data: bytes, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = dest.with_name(f".{dest.name}.{uuid.uuid4().hex[:8]}.tmp")
+    tmp_path.write_bytes(data)
+    os.replace(tmp_path, dest)
+
+
 class BackupManager:
     """Manages snapshot storage, index.json persistence, pruning, and atomic restore."""
 
@@ -96,7 +106,8 @@ class BackupManager:
             # Keep newest first by created_at
             loaded.sort(key=lambda r: r.created_at, reverse=True)
             self.records = loaded
-        except Exception:
+        except Exception as exc:
+            _log.warning("Failed to load snapshot index %s: %s", self.index_path, exc)
             self.records = []
 
     def save_index(self) -> None:
@@ -146,7 +157,9 @@ class BackupManager:
         if not src.exists() or not src.is_file():
             return None, f"未找到存档文件：{src}"
 
-        sha256 = _compute_sha256(src)
+        # Single disk read for SHA256, snapshot copy, and metadata parsing.
+        raw_bytes = src.read_bytes()
+        sha256 = hashlib.sha256(raw_bytes).hexdigest()
         if deduplicate and self.records:
             latest = self.records[0]
             if latest.sha256 == sha256 and self.get_snapshot_path(latest).exists():
@@ -156,7 +169,7 @@ class BackupManager:
         snap_id = f"{now.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
         filename = f"{snap_id}.sl2"
         dest_sl2 = self.backup_dir / filename
-        _atomic_copy(src, dest_sl2)
+        _atomic_write_bytes(raw_bytes, dest_sl2)
 
         bak_src = src.with_name(src.name + ".bak")
         bak_filename = ""
@@ -166,23 +179,33 @@ class BackupManager:
 
         summary: Dict = {}
         try:
-            analysis = parse_save_file(dest_sl2)
+            analysis = parse_save_file(raw_bytes)
             summary = analysis.to_summary_dict()
         except Exception as exc:
+            _log.warning("Failed to parse save metadata for %s: %s", src.name, exc)
             summary = {"parse_error": str(exc)}
 
         if not name:
             prefix_map = {
-                "hotkey": "快速存档",
+                "hotkey": "快速备份",
                 "auto": "自动备份",
                 "pre_restore": "恢复前保护",
                 "import": "外部导入",
-                "manual": "手动快照",
+                "manual": "快速备份",
             }
-            prefix = prefix_map.get(source, "存档快照")
+            prefix = prefix_map.get(source, "存档备份")
+            idol_name = (summary.get("idol_name") or "").strip()
+            area = (summary.get("area_name") or "").strip()
             atk = summary.get("attack_power")
             ng = summary.get("ng_label")
-            if atk is not None and ng:
+            if idol_name:
+                if area and area != "未知区域" and idol_name not in area and area not in idol_name:
+                    name = f"{area} · {idol_name}"
+                else:
+                    name = idol_name
+            elif area and area != "未知区域":
+                name = f"{area} · {prefix}"
+            elif atk is not None and ng:
                 name = f"{prefix} [{ng} · 攻{atk}]"
             else:
                 name = f"{prefix} {now.strftime('%H:%M:%S')}"
@@ -198,7 +221,7 @@ class BackupManager:
             filename=filename,
             bak_filename=bak_filename,
             sha256=sha256,
-            file_size=dest_sl2.stat().st_size,
+            file_size=len(raw_bytes),
             summary=summary,
             map_name=map_name.strip(),
             boss_id=boss_id.strip(),
@@ -210,7 +233,7 @@ class BackupManager:
         if source == "auto":
             self._prune_auto_backups()
         self.save_index()
-        return record, f"已创建快照：{record.name}"
+        return record, f"已创建备份：{record.name}"
 
     def _prune_auto_backups(self) -> int:
         auto_unpinned = [r for r in self.records if r.source == "auto" and not r.pinned]
@@ -228,21 +251,22 @@ class BackupManager:
         if sl2_path.exists():
             try:
                 sl2_path.unlink()
-            except OSError:
-                pass
+            except OSError as exc:
+                _log.warning("Failed to remove snapshot file %s: %s", sl2_path, exc)
         if rec.bak_filename:
             bak_path = self.backup_dir / rec.bak_filename
             if bak_path.exists():
                 try:
                     bak_path.unlink()
-                except OSError:
-                    pass
+                except OSError as exc:
+                    _log.warning("Failed to remove snapshot bak %s: %s", bak_path, exc)
 
     def restore_snapshot(
         self,
         snapshot_id: str,
         target_sl2: Path | str,
         sync_bak: bool = True,
+        create_pre_backup: bool = True,
     ) -> Tuple[bool, str, Optional[SnapshotRecord]]:
         rec = self.get_by_id(snapshot_id)
         if rec is None:
@@ -254,7 +278,7 @@ class BackupManager:
 
         target = Path(target_sl2)
         pre_backup: Optional[SnapshotRecord] = None
-        if target.exists() and target.is_file():
+        if create_pre_backup and target.exists() and target.is_file():
             current_hash = _compute_sha256(target)
             if current_hash != rec.sha256:
                 pre_backup, _ = self.create_snapshot(

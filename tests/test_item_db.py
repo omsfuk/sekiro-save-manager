@@ -61,11 +61,11 @@ class TestProstheticSeries(unittest.TestCase):
         72000: "吹火筒",
         73000: "机关斧",
         74000: "雾鸦",
-        75000: "锖丸",
+        75000: "锈丸",
         76000: "机关伞",
         77000: "神隐",
         78000: "机关长枪",
-        79000: "指笛",
+        79000: "口哨",
     }
 
     def test_each_series_starts_with_the_right_tool(self) -> None:
@@ -78,16 +78,101 @@ class TestProstheticSeries(unittest.TestCase):
         # Malcontent = Finger Whistle LV3 (minor key), NOT a Divine Abduction entry.
         self.assertIn("爱哭鬼", lookup_item(ITEM_TYPE_WEAPON | 79200).name_cn)
         self.assertNotIn("爱哭鬼", lookup_item(ITEM_TYPE_WEAPON | 77200).name_cn)
-        self.assertIn("金涡", lookup_item(ITEM_TYPE_WEAPON | 77200).name_cn)
+        self.assertIn("捐赠簿", lookup_item(ITEM_TYPE_WEAPON | 77200).name_cn)
 
     def test_phantom_kunai_is_shuriken_tier3b(self) -> None:
         # Phantom Kunai lives in the Shuriken series (70300), not in the goods table.
         self.assertIn("幻影苦无", lookup_item(ITEM_TYPE_WEAPON | 70300).name_cn)
 
     def test_virtual_weapon_entries_are_labeled(self) -> None:
-        for param_id in (702000, 712000, 762000, 792000):
+        for param_id in (701000, 702000, 712000, 762000, 792000):
             info = lookup_item(ITEM_TYPE_WEAPON | param_id)
             self.assertEqual(info.subcategory, "假想武器", msg=str(param_id))
+
+    def test_umbrella_and_lazulite_prosthetics_match_paramdex(self) -> None:
+        self.assertIn("朱雀", lookup_item(ITEM_TYPE_WEAPON | 76200).name_cn)
+        self.assertIn("凤凰", lookup_item(ITEM_TYPE_WEAPON | 76300).name_cn)
+        self.assertIn("琉璃手里剑", lookup_item(ITEM_TYPE_WEAPON | 70500).name_cn)
+        self.assertIn("琉璃锈丸", lookup_item(ITEM_TYPE_WEAPON | 75300).name_cn)
+
+
+class TestCombatArtsAndPassives(unittest.TestCase):
+    def test_ashina_passives_are_not_mislabeled_as_secret_arts(self) -> None:
+        expected_passives = {
+            660400: "忍者之眼",
+            660600: "登鲤",
+            660700: "下鲤",
+            660800: "流水",
+            681000: "对空忍杀",
+        }
+        for param_id, keyword in expected_passives.items():
+            info = lookup_item(ITEM_TYPE_WEAPON | param_id)
+            self.assertEqual(info.subcategory, "常驻技能", msg=str(param_id))
+            self.assertIn(keyword, info.name_cn, msg=str(param_id))
+
+    def test_medicine_and_breath_passives_are_not_ninjutsu(self) -> None:
+        for param_id in (640200, 640300, 660000):
+            info = lookup_item(ITEM_TYPE_WEAPON | param_id)
+            self.assertEqual(info.subcategory, "常驻技能", msg=str(param_id))
+
+    def test_equippable_combat_arts_and_unlock_flags(self) -> None:
+        self.assertIn("秘传·龙闪", lookup_item(ITEM_TYPE_WEAPON | 5400).name_cn)
+        self.assertIn("秘传·一心", lookup_item(ITEM_TYPE_WEAPON | 6100).name_cn)
+        self.assertIn("一字斩·二连", lookup_item(ITEM_TYPE_WEAPON | 7100).name_cn)
+        self.assertIn("秘传·飞渡漩涡云", lookup_item(ITEM_TYPE_WEAPON | 7200).name_cn)
+        self.assertIn("秘传·樱舞", lookup_item(ITEM_TYPE_WEAPON | 7700).name_cn)
+        self.assertEqual(lookup_item(ITEM_TYPE_WEAPON | 410000).subcategory, "技能解禁")
+        self.assertEqual(lookup_item(ITEM_TYPE_WEAPON | 670000).subcategory, "技能解禁")
+
+    def test_weapon_asset_map_files_exist(self) -> None:
+        from sekiro_manager.ui import item_art
+
+        for pid, filename in item_art._WEAPONS_ASSET_MAP.items():
+            self.assertTrue(
+                (item_art.ITEMS_DIR / filename).is_file(),
+                msg=f"Missing asset for weapon {pid}: {filename}",
+            )
+
+    def test_prosthetic_and_combat_art_summarizers(self) -> None:
+        from types import SimpleNamespace
+        from sekiro_manager.ui.inspector_panel import summarize_combat_arts, summarize_prosthetics
+
+        def _w(pid: int):
+            info = lookup_item(ITEM_TYPE_WEAPON | pid)
+            return SimpleNamespace(
+                raw_id=info.raw_id,
+                category=info.category,
+                subcategory=info.subcategory,
+                name_cn=info.name_cn,
+            )
+
+        def _eq(pid: int):
+            info = lookup_item(ITEM_TYPE_WEAPON | pid)
+            # EquippedItem in slot_parser only exposes raw_id / subcategory / name_cn (no .category).
+            return SimpleNamespace(
+                raw_id=info.raw_id,
+                subcategory=info.subcategory,
+                name_cn=info.name_cn,
+            )
+
+        slot = SimpleNamespace(
+            equipped_weapons=[_eq(70200), _eq(5300)],
+            items=[
+                _w(70000), _w(70100), _w(70200),
+                _w(71000), _w(71100),
+                _w(701000),  # virtual weapon ignored
+                _w(5100), _w(5300), _w(7100),  # 7100 supersedes 5300
+                _w(210000), _w(410000),  # skill-tree unlock flags ignored
+                _w(660700), _w(660800),  # passives ignored
+            ],
+        )
+        fam_cnt, tier_cnt, names = summarize_prosthetics(slot)
+        self.assertEqual(fam_cnt, 2)
+        self.assertEqual(tier_cnt, 5)
+        self.assertEqual(names, ["穿刺陀螺", "弹簧式爆竹"])
+
+        arts = summarize_combat_arts(slot)
+        self.assertEqual(arts, ["旋风斩", "一字斩·二连"])
 
 
 class TestOutfitSlots(unittest.TestCase):
@@ -109,6 +194,10 @@ class TestOutfitSlots(unittest.TestCase):
 
     def test_unbroken_blade_torso_variants(self) -> None:
         # Each outfit has a "with Mortal Blade" and a "no Mortal Blade" torso variant.
+        self.assertIn("持不死斩", lookup_item(ITEM_TYPE_ARMOR | 101000).name_cn)
+        self.assertIn("无不死斩", lookup_item(ITEM_TYPE_ARMOR | 131000).name_cn)
+        self.assertNotIn("持不死斩", lookup_item(ITEM_TYPE_ARMOR | 131000).name_cn)
+        self.assertIn("无刀", lookup_item(ITEM_TYPE_ARMOR | 141000).name_cn)
         self.assertIn("持不死斩", lookup_item(ITEM_TYPE_ARMOR | 401000).name_cn)
         self.assertIn("无不死斩", lookup_item(ITEM_TYPE_ARMOR | 431000).name_cn)
 
@@ -123,11 +212,65 @@ class TestKeyGoods(unittest.TestCase):
         for pid in range(5200, 5214):
             self.assertIn("战斗记忆", lookup_item(ITEM_TYPE_GOOD | pid).name_cn)
         for pid in range(5300, 5314):
-            self.assertIn("战斗残渣", lookup_item(ITEM_TYPE_GOOD | pid).name_cn)
+            self.assertIn("战斗残滓", lookup_item(ITEM_TYPE_GOOD | pid).name_cn)
 
     def test_prosthetic_upgrade_materials(self) -> None:
         self.assertIn("金刚屑", lookup_item(ITEM_TYPE_GOOD | 6020).name_cn)
+        self.assertIn("黄色火硝", lookup_item(ITEM_TYPE_GOOD | 6200).name_cn)
         self.assertIn("雷汞", lookup_item(ITEM_TYPE_GOOD | 6210).name_cn)
+        self.assertIn("源之琉璃", lookup_item(ITEM_TYPE_GOOD | 6400).name_cn)
+
+    def test_mortal_blade_and_young_lords_bell_charm(self) -> None:
+        # Regression: 9010 is 皇子の鈴 (Young Lord's Bell Charm), while real Mortal Blade is 2400.
+        bell = lookup_item(ITEM_TYPE_GOOD | 9010)
+        self.assertEqual(bell.name_cn, "少主的守护铃")
+        self.assertEqual(bell.name_en, "Young Lord's Bell Charm")
+        self.assertNotIn("不死斩", bell.name_cn)
+
+        mortal = lookup_item(ITEM_TYPE_GOOD | 2400)
+        self.assertEqual(mortal.name_cn, "不死斩")
+        self.assertEqual(mortal.name_en, "Mortal Blade")
+
+        mibu = lookup_item(ITEM_TYPE_GOOD | 2420)
+        self.assertEqual(mibu.name_cn, "水生呼吸术")
+
+    def test_consumables_sugars_confetti_and_key_goods_paramdex(self) -> None:
+        expected = {
+            3400: "哼将糖",
+            3410: "夜叉戮糖",
+            3420: "哈将糖",
+            3450: "神之飞雪",
+            3040: "噬神",
+            3211: "赤备灭火粉",
+            3250: "中毒药",
+            3290: "咬物",
+            5600: "龙胤露滴",
+            3800: "纸人漂流",
+            3990: "幻廊之铃",
+            9404: "暗道的钥匙",
+        }
+        for pid, cn in expected.items():
+            self.assertEqual(lookup_item(ITEM_TYPE_GOOD | pid).name_cn, cn, msg=str(pid))
+        self.assertIn("爱哭鬼", lookup_item(ITEM_TYPE_GOOD | 9791).name_cn)
+
+    def test_goods_asset_map_files_exist(self) -> None:
+        from sekiro_manager.ui import item_art
+
+        for pid, filename in item_art._GOODS_ASSET_MAP.items():
+            self.assertTrue(
+                (item_art.ITEMS_DIR / filename).is_file(),
+                msg=f"Missing asset for good {pid}: {filename}",
+            )
+        for pid, filename in item_art._ARMOR_ASSET_MAP.items():
+            self.assertTrue(
+                (item_art.ITEMS_DIR / filename).is_file(),
+                msg=f"Missing asset for armor {pid}: {filename}",
+            )
+        for kind, filename in item_art.KIND_FALLBACK_ASSET.items():
+            self.assertTrue(
+                (item_art.ITEMS_DIR / filename).is_file(),
+                msg=f"Missing fallback asset for {kind}: {filename}",
+            )
 
     def test_debug_id_is_not_mislabeled_as_an_item(self) -> None:
         # 910000 is a debug skill-unlock row, not 幻影苦无.

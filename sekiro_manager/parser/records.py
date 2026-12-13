@@ -93,6 +93,8 @@ RECORD_NAMES_CN: Dict[int, str] = {
 R1001_STEAM_ID = 0x14
 R1001_NG_PLUS = 0xF4
 R1001_DEATHS = 0x110
+R1001_BONFIRE_SPAWN_OFFSET = 0x118
+R1001_LAST_BONFIRE_OFFSET = 0x128
 R1001_TRAILER_PLAYTIME = 2  # trailer word index -> playtime seconds
 R1001_TRAILER_MAP_HEX = 3  # trailer word index -> packed map hex
 
@@ -593,6 +595,8 @@ class SlotHeader:
     deaths: int
     playtime_seconds: int
     map_hex: int
+    bonfire_spawn_id: int = 0
+    last_bonfire_spawn_id: int = 0
 
 
 @dataclass(frozen=True)
@@ -615,12 +619,21 @@ def read_slot_header(chain: RecordChain) -> Optional[SlotHeader]:
     if len(buf) < R1001_DEATHS + 4:
         return None
     trailer = chain.trailer_words(RECORD_SLOT_HEADER)
+    bonfire_spawn_id = 0
+    last_bonfire_spawn_id = 0
+    if len(buf) >= R1001_LAST_BONFIRE_OFFSET + 4:
+        raw_cur = _u32(buf, R1001_BONFIRE_SPAWN_OFFSET)
+        raw_last = _u32(buf, R1001_LAST_BONFIRE_OFFSET)
+        bonfire_spawn_id = 0 if raw_cur == 0xFFFFFFFF else raw_cur
+        last_bonfire_spawn_id = 0 if raw_last == 0xFFFFFFFF else raw_last
     return SlotHeader(
         steam_id=_u64(buf, R1001_STEAM_ID),
         ng_plus=_u8(buf, R1001_NG_PLUS),
         deaths=_u32(buf, R1001_DEATHS),
         playtime_seconds=trailer[R1001_TRAILER_PLAYTIME],
         map_hex=trailer[R1001_TRAILER_MAP_HEX],
+        bonfire_spawn_id=bonfire_spawn_id,
+        last_bonfire_spawn_id=last_bonfire_spawn_id,
     )
 
 

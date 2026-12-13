@@ -31,9 +31,9 @@ class OsdNotification(QWidget):
         self._card.setStyleSheet(
             """
             QFrame {
-                background-color: rgba(18, 21, 25, 238);
-                border: 1px solid #7CB8C9;
-                border-radius: 10px;
+                background-color: rgba(26, 20, 17, 242);
+                border: 1px solid #C49A4A;
+                border-radius: 6px;
             }
             """
         )
@@ -43,7 +43,7 @@ class OsdNotification(QWidget):
 
         self._accent = QFrame()
         self._accent.setFixedWidth(4)
-        self._accent.setStyleSheet("background-color: #7CB8C9; border-radius: 2px;")
+        self._accent.setStyleSheet("background-color: #C49A4A; border-radius: 2px;")
         card_layout.addWidget(self._accent)
 
         self._logo = QLabel()
@@ -55,13 +55,13 @@ class OsdNotification(QWidget):
         text_col = QVBoxLayout()
         text_col.setSpacing(2)
 
-        self._title = QLabel("只狼存档管理器")
+        self._title = QLabel("苇名藏书阁")
         self._title.setStyleSheet(
-            "color: #EAE6DE; font-size: 14px; font-weight: 700; border: none; background: transparent;"
+            "color: #E7D2AD; font-size: 14px; font-weight: 700; border: none; background: transparent;"
         )
         self._body = QLabel("")
         self._body.setStyleSheet(
-            "color: #ECE6DA; font-size: 12px; border: none; background: transparent;"
+            "color: #EAE0CF; font-size: 12px; border: none; background: transparent;"
         )
         text_col.addWidget(self._title)
         text_col.addWidget(self._body)
@@ -81,17 +81,17 @@ class OsdNotification(QWidget):
         duration_ms: int = 2500,
     ) -> None:
         color_map = {
-            "info": "#7CB8C9",
-            "success": "#6EC49C",
-            "error": "#D64A3E",
+            "info": "#C49A4A",
+            "success": "#8EC47A",
+            "error": "#C8432E",
         }
-        accent_color = color_map.get(level, "#7CB8C9")
+        accent_color = color_map.get(level, "#C49A4A")
         self._card.setStyleSheet(
             f"""
             QFrame {{
-                background-color: rgba(18, 21, 25, 240);
+                background-color: rgba(26, 20, 17, 242);
                 border: 1px solid {accent_color};
-                border-radius: 10px;
+                border-radius: 6px;
             }}
             """
         )

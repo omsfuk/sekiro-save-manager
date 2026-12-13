@@ -18,6 +18,7 @@ from .boss_db import (
     analyze_elite_progress,
 )
 from .event_flags import EventFlagTable
+from .idol_db import default_idol_picture_for_area, infer_world_tod, lookup_idol
 from .item_db import (
     ITEM_TYPE_ARMOR,
     ITEM_TYPE_GOOD,
@@ -345,6 +346,10 @@ class SlotData:
     map_hex: int = 0
     area_code: int = 0
     area_name: str = "未知区域"
+    idol_spawn_id: int = 0
+    idol_name: str = ""
+    idol_picture_id: int = 0
+    world_tod: int = 0
 
     vitality_level: Optional[int] = None
     prayer_necklaces: Optional[int] = None
@@ -529,6 +534,10 @@ class SaveFileAnalysis:
             "playtime_seconds": slot.playtime_seconds if slot else 0,
             "playtime_str": slot.playtime_str if slot else "00:00:00",
             "area_name": slot.area_name if slot else "未知区域",
+            "idol_spawn_id": slot.idol_spawn_id if slot else 0,
+            "idol_name": slot.idol_name if slot else "",
+            "idol_picture_id": slot.idol_picture_id if slot else 0,
+            "world_tod": slot.world_tod if slot else 0,
             "hp": slot.hp if slot else 0,
             "max_hp": slot.effective_max_hp if slot else 0,
             "vitality_level": slot.vitality_level if slot else None,
@@ -1099,6 +1108,21 @@ def _parse_single_slot(
         map_hex = embedded_map_hex
         area_name = lookup_area_name(area_code, map_hex)
 
+    idol_spawn_id = 0
+    idol_name = ""
+    idol_picture_id = 0
+    if embedded_header is not None:
+        matched_idol = lookup_idol(embedded_header.bonfire_spawn_id) or lookup_idol(
+            embedded_header.last_bonfire_spawn_id
+        )
+        if matched_idol is not None:
+            idol_spawn_id = matched_idol.spawn_id
+            idol_name = matched_idol.name_cn
+            idol_picture_id = matched_idol.picture_id
+    if not idol_picture_id and area_name and area_name != "未知区域":
+        idol_picture_id = default_idol_picture_for_area(area_name)
+    world_tod = infer_world_tod(items, acquired_ids, idol_spawn_id)
+
     last_saved_filetime = profile.save_filetime if profile is not None else 0
     last_saved_str = profile.save_time_str if profile is not None else "-"
 
@@ -1150,6 +1174,10 @@ def _parse_single_slot(
         map_hex=map_hex,
         area_code=area_code,
         area_name=area_name,
+        idol_spawn_id=idol_spawn_id,
+        idol_name=idol_name,
+        idol_picture_id=idol_picture_id,
+        world_tod=world_tod,
         vitality_level=vitality_lv,
         prayer_necklaces=necklaces,
         prayer_beads_used=beads_used,

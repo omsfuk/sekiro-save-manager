@@ -17,7 +17,6 @@ from .boss_db import (
     find_encounter,
     get_encounters_by_map,
 )
-from .diff import ItemChange, SaveDiff, SlotDiff, compare_saves
 from .event_flags import (
     EventFlagTable,
     init_event_flag_header,
@@ -25,6 +24,13 @@ from .event_flags import (
     set_event_flag,
 )
 from .item_db import ItemInfo, lookup_item
+from .idol_db import (
+    DEFAULT_IDOL_BY_AREA,
+    IDOL_CATALOG,
+    IdolDef,
+    default_idol_picture_for_area,
+    lookup_idol,
+)
 from .records import (
     FILLER_RECORD_IDS,
     RECORD_ACQUIRED_GOODS,
@@ -75,7 +81,6 @@ from .records import (
     read_world_transform,
 )
 from .sample_generator import generate_sample_save
-from .health import HealthFinding, HealthReport, diagnose_save
 from .slot_parser import (
     AcquiredGood,
     AppearanceInfo,
@@ -122,6 +127,9 @@ __all__ = [
     "InventoryItem",
     "ItemChange",
     "ItemInfo",
+    "DEFAULT_IDOL_BY_AREA",
+    "IDOL_CATALOG",
+    "IdolDef",
     "MAP_ORDER",
     "ProfileSummaryEntry",
     "RECORD_ACQUIRED_GOODS",
@@ -156,6 +164,7 @@ __all__ = [
     "analyze_boss_progress",
     "analyze_elite_progress",
     "compare_saves",
+    "default_idol_picture_for_area",
     "describe_records",
     "filetime_to_datetime",
     "find_encounter",
@@ -163,6 +172,7 @@ __all__ = [
     "generate_sample_save",
     "get_encounters_by_map",
     "init_event_flag_header",
+    "lookup_idol",
     "lookup_item",
     "parse_bnd4",
     "parse_record_chain",
@@ -191,3 +201,24 @@ __all__ = [
     "resolve_event_flag_bit",
     "set_event_flag",
 ]
+
+
+_LAZY_EXPORTS = {
+    "ItemChange": (".diff", "ItemChange"),
+    "SaveDiff": (".diff", "SaveDiff"),
+    "SlotDiff": (".diff", "SlotDiff"),
+    "compare_saves": (".diff", "compare_saves"),
+    "HealthFinding": (".health", "HealthFinding"),
+    "HealthReport": (".health", "HealthReport"),
+    "diagnose_save": (".health", "diagnose_save"),
+}
+
+
+def __getattr__(name: str):
+    spec = _LAZY_EXPORTS.get(name)
+    if spec is not None:
+        import importlib
+
+        mod = importlib.import_module(spec[0], __name__)
+        return getattr(mod, spec[1])
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
